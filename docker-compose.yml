@@ -24,12 +24,13 @@ services:
       dockerfile: Dockerfile
     container_name: enfoco_app
     restart: unless-stopped
+    # Solo accesible desde el propio VPS; el tráfico público entra por Caddy (443).
     ports:
-      - "${APP_PORT:-3000}:3000"
+      - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
     environment:
       DATABASE_URL: postgresql://${DB_USER:-enfoco}:${DB_PASSWORD:-cambiar_password_seguro}@db:5432/${DB_NAME:-enfoco_db}
-      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-true}
-      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      ALLOW_REGISTRATION: ${ALLOW_REGISTRATION:-false}
+      COOKIE_SECURE: ${COOKIE_SECURE:-true}
       DB_POOL_MAX: ${DB_POOL_MAX:-10}
       TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
       TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
@@ -48,8 +49,31 @@ services:
     networks:
       - backend_net
 
+  caddy:
+    image: caddy:2-alpine
+    container_name: enfoco_caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:?Definí DOMAIN en .env (ej. enfoco.midominio.com)}
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - app
+    networks:
+      - backend_net
+
 volumes:
   pgdata:
+    driver: local
+  caddy_data:
+    driver: local
+  caddy_config:
     driver: local
 
 networks:

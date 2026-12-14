@@ -1,0 +1,6 @@
+# Caddy: HTTPS automático (Let's Encrypt) delante de Enfoco.
+# DOMAIN se toma del .env (ej: DOMAIN=enfoco.midominio.com).
+{$DOMAIN} {
+	encode zstd gzip
+	reverse_proxy app:3000
+}

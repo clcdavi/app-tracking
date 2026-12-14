@@ -87,11 +87,10 @@ Aplicación de organización personal y planificación consciente del día a dí
 ### 2. Firewall y Puertos (OCI Console y UFW)
 En la consola de Oracle Cloud:
 * **Networking** > **Virtual Cloud Networks** > Tu VCN > **Security Lists** > **Default Security List**:
-  * Agregar regla de entrada Ingress: Source CIDR `0.0.0.0/0`, Protocolo TCP, Puertos: `80, 443, 3000`.
+  * Agregar regla de entrada Ingress: Source CIDR `0.0.0.0/0`, Protocolo TCP, Puertos: `80, 443` (el `3000` **no** debe quedar abierto: la app sólo escucha en `127.0.0.1` y el tráfico entra por Caddy).
 
 En la terminal de la VPS:
 ```bash
-sudo ufw allow 3000/tcp
 sudo ufw allow 80/tcp
 sudo ufw allow 443/tcp
 ```
@@ -109,8 +108,10 @@ Edita `.env` con tus credenciales:
 DB_USER=enfoco
 DB_PASSWORD=tu_password_super_seguro_123
 DB_NAME=enfoco_db
+DOMAIN=enfoco.midominio.com
 APP_PORT=3000
-ALLOW_REGISTRATION=true
+COOKIE_SECURE=true
+ALLOW_REGISTRATION=false
 TZ=America/Argentina/Buenos_Aires
 
 # Bot de Telegram (Obtené el token desde @BotFather)
@@ -122,7 +123,9 @@ GEMINI_API_KEY=AQ.Ab8RN6Kpn...
 GEMINI_MODEL=gemini-3.5-flash-lite
 ```
 
-> **Privacidad**: Una vez que hayas creado tu cuenta de usuario al ingresar por primera vez, puedes cambiar `ALLOW_REGISTRATION=false` para bloquear nuevos registros de terceros.
+> **Privacidad**: Con `ALLOW_REGISTRATION=false` sólo se puede crear la primera cuenta (servidor vacío); cualquier registro posterior devuelve 403.
+>
+> **DNS**: antes de levantar, creá un registro `A` de `DOMAIN` apuntando a la IP del VPS. Caddy obtiene y renueva el certificado de Let's Encrypt automáticamente.
 
 ### 4. Iniciar con Docker Compose
 
@@ -132,7 +135,8 @@ docker compose up -d --build
 
 Esto levantará:
 1. `enfoco_db`: PostgreSQL 16 con volumen persistente `pgdata`.
-2. `enfoco_app`: Next.js Standalone, migraciones automáticas, scheduler proactivo y bot de Telegram.
+2. `enfoco_app`: Next.js Standalone, migraciones automáticas, scheduler proactivo y bot de Telegram (sólo en `127.0.0.1:3000`).
+3. `enfoco_caddy`: reverse proxy con HTTPS automático en los puertos 80/443.
 
 Para verificar:
 ```bash
@@ -140,7 +144,7 @@ docker compose ps
 docker compose logs -f enfoco_app
 ```
 
-Accedé desde tu navegador a `http://<IP_DE_TU_VPS>:3000`.
+Accedé desde tu navegador a `https://<DOMAIN>`.
 
 ---
 
@@ -178,7 +182,7 @@ En **Integraciones** podés generar claves API con prefijo `enf_live_...`.
 
 ### Enviar tareas vía cURL:
 ```bash
-curl -X POST 'http://<IP_O_DOMINIO>:3000/api/integrations/tasks' \
+curl -X POST 'https://<DOMAIN>/api/integrations/tasks' \
   -H 'Authorization: Bearer enf_live_TU_CLAVE' \
   -H 'Content-Type: application/json' \
   -d '{

@@ -3,7 +3,8 @@ set -e
 
 DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 PAYLOAD_FILE="$DIR/pendientes_enfoco.json"
-ENDPOINT="http://137.131.245.249:3000/api/integrations/tasks"
+ENFOCO_URL="${ENFOCO_URL:-https://enfoco.midominio.com}"
+ENDPOINT="$ENFOCO_URL/api/integrations/tasks"
 
 API_KEY="${1:-$ENFOCO_API_KEY}"
 
