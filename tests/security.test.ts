@@ -61,6 +61,12 @@ describe('Security & Rate Limiting Tests', () => {
       headers: { 'x-real-ip': '198.51.100.42' },
     });
     assert.equal(getClientIp(req3), '198.51.100.42');
+
+    // 4. Behind Cloudflare: CF-Connecting-IP wins over a spoofed X-Forwarded-For
+    const req4 = new Request('http://localhost:3000/api/auth/login', {
+      headers: { 'x-forwarded-for': '6.6.6.6, 203.0.113.7', 'cf-connecting-ip': '203.0.113.7' },
+    });
+    assert.equal(getClientIp(req4), '203.0.113.7');
   });
 
   it('validates sameOrigin with direct access and reverse proxies', () => {

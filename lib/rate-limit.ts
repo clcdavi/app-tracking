@@ -30,15 +30,17 @@ export type RateLimitResult = {
  * Extracts client IP address safely from standard proxy headers
  */
 export function getClientIp(req: Request): string {
+  // Prefer headers set by the trusted proxy (Cloudflare) over X-Forwarded-For,
+  // whose first entry can be spoofed by the client to evade rate limits.
+  const cfConnectingIp = req.headers.get('cf-connecting-ip');
+  if (cfConnectingIp) return cfConnectingIp.trim();
+  const realIp = req.headers.get('x-real-ip');
+  if (realIp) return realIp.trim();
   const forwardedFor = req.headers.get('x-forwarded-for');
   if (forwardedFor) {
     const firstIp = forwardedFor.split(',')[0].trim();
     if (firstIp) return firstIp;
   }
-  const realIp = req.headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
-  const cfConnectingIp = req.headers.get('cf-connecting-ip');
-  if (cfConnectingIp) return cfConnectingIp.trim();
 
   return '127.0.0.1';
 }

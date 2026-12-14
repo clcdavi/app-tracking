@@ -24,7 +24,7 @@ services:
       dockerfile: Dockerfile
     container_name: enfoco_app
     restart: unless-stopped
-    # Solo accesible desde el propio VPS; el tráfico público entra por Caddy (443).
+    # Solo accesible desde el propio VPS; el tráfico público entra por el Cloudflare Tunnel.
     ports:
       - "${APP_BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
     environment:
@@ -49,20 +49,15 @@ services:
     networks:
       - backend_net
 
-  caddy:
-    image: caddy:2-alpine
-    container_name: enfoco_caddy
+  # Cloudflare Tunnel: HTTPS en el borde de Cloudflare, conexión saliente (no abre puertos en el VPS).
+  # El hostname público y el destino (http://app:3000) se configuran en el túnel de Cloudflare.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    container_name: enfoco_tunnel
     restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+    command: tunnel --no-autoupdate run
     environment:
-      DOMAIN: ${DOMAIN:?Definí DOMAIN en .env (ej. enfoco.midominio.com)}
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?Definí CLOUDFLARE_TUNNEL_TOKEN en .env}
     depends_on:
       - app
     networks:
@@ -70,10 +65,6 @@ services:
 
 volumes:
   pgdata:
-    driver: local
-  caddy_data:
-    driver: local
-  caddy_config:
     driver: local
 
 networks:
